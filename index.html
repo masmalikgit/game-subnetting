@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Froggy Jumps: Subnetting SMK</title>
+    <style>
+        /* CSS VARIABLES & RESET */
+        :root {
+            --sky-top: #87CEEB;
+            --sky-bottom: #e0f6ff;
+            --water-top: #4facfe;
+            --water-bottom: #00f2fe;
+            --leaf-green: #4CAF50;
+            --leaf-dark: #388E3C;
+            --text-light: #ffffff;
+            --text-dark: #333333;
+            --p1-color: #FF5252;
+            --p2-color: #448AFF;
+            --p3-color: #FFEA00;
+            --p4-color: #69F0AE;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Comic Sans MS', 'Chalkboard SE', 'Marker Felt', sans-serif; user-select: none; }
+
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom));
+            touch-action: manipulation;
+        }
+
+        /* MENU UTAMA */
+        #main-menu {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, 0.8);
+            z-index: 1000; backdrop-filter: blur(5px);
+            transition: opacity 0.5s ease;
+        }
+        #main-menu h1 {
+            font-size: 3rem; color: var(--leaf-dark); text-shadow: 2px 2px 0px #fff;
+            margin-bottom: 10px; text-align: center;
+        }
+        #main-menu p { font-size: 1.2rem; color: #555; margin-bottom: 30px; text-align: center; max-width: 80%; }
+        
+        .btn-group { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+        .mode-btn {
+            padding: 15px 30px; font-size: 1.5rem; font-weight: bold;
+            color: white; border: none; border-radius: 50px;
+            cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .mode-btn:active { transform: scale(0.95); }
+        .btn-solo { background: #FF9800; }
+        .btn-duel { background: #E91E63; }
+        .btn-squad { background: #9C27B0; }
+
+        /* UI GLOBAL */
+        #global-ui {
+            position: absolute; top: 10px; right: 10px; z-index: 500;
+            display: none; gap: 10px;
+        }
+        .icon-btn {
+            background: rgba(255,255,255,0.7); border: none; border-radius: 50%;
+            width: 40px; height: 40px; font-size: 1.2rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* RAIN & BACKGROUND EFFECTS */
+        #rain-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .raindrop {
+            position: absolute; width: 2px; height: 15px; background: rgba(255,255,255,0.5);
+            animation: rain 1s linear infinite;
+        }
+        @keyframes rain {
+            0% { transform: translateY(-10px); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(100vh); opacity: 0; }
+        }
+
+        /* SISTEM LAYOUT GRID/FLEX */
+        #game-wrapper {
+            display: none; width: 100vw; height: 100vh;
+        }
+        .layout-solo { display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr; }
+        .layout-duel { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+        .layout-squad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+        
+        @media (max-width: 768px) and (orientation: portrait) {
+            .layout-duel { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+        }
+
+        /* AREA PEMAIN (INSTANCES) */
+        .player-area {
+            position: relative; overflow: hidden;
+            border: 3px solid rgba(255,255,255,0.5);
+            background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.1) 100%);
+        }
+        
+        .p-indicator {
+            position: absolute; top: 10px; left: 10px;
+            padding: 5px 15px; border-radius: 20px; color: white; font-weight: bold;
+            z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.2); font-size: 0.9rem;
+        }
+
+        .score-board {
+            position: absolute; top: 10px; right: 10px; z-index: 100;
+            background: rgba(255,255,255,0.8); padding: 5px 15px;
+            border-radius: 20px; font-weight: bold; color: var(--text-dark);
+        }
+
+        .question-box {
+            position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+            width: 85%; background: rgba(255, 255, 255, 0.95);
+            padding: 15px; border-radius: 15px; text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 3px solid var(--leaf-green);
+            z-index: 90; font-size: 1rem; color: var(--text-dark);
+        }
+
+        /* ELEMEN GAME */
+        .water-bg {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 35%;
+            background: linear-gradient(to bottom, var(--water-top), var(--water-bottom));
+            border-top: 3px solid rgba(255,255,255,0.3); z-index: 10;
+        }
+
+        .wave {
+            position: absolute; top: -10px; width: 200%; height: 20px;
+            background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 100 20" xmlns="http://www.w3.org/2000/svg"><path d="M0 10 Q 12.5 0, 25 10 T 50 10 T 75 10 T 100 10 L 100 20 L 0 20 Z" fill="rgba(255,255,255,0.3)"/></svg>') repeat-x;
+            background-size: 50% 100%; animation: wave 3s linear infinite;
+        }
+        @keyframes wave { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+        .frog {
+            position: absolute; font-size: 2.5rem; z-index: 30;
+            left: 50%; bottom: 5%; transform: translateX(-50%);
+            transition: all 0.6s cubic-bezier(0.25, 1, 0.5, 1); /* Lompatan mulus */
+        }
+
+        .leaf {
+            position: absolute; z-index: 20;
+            background: radial-gradient(ellipse at top left, #81C784, #388E3C);
+            border-radius: 50% 50% 50% 10px; /* Bentuk daun */
+            box-shadow: 0 5px 0px #1B5E20, inset 2px 2px 5px rgba(255,255,255,0.3);
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; padding: 10px; color: white; font-weight: bold; font-size: 0.9rem;
+            cursor: pointer; transform-origin: center;
+            animation: float 3s ease-in-out infinite;
+            border: 2px solid #A5D6A7;
+            /* Ukuran dinamis berbasis lebar area */
+            width: 25%; max-width: 120px; min-width: 80px;
+            aspect-ratio: 2/1; 
+        }
+
+        .leaf:active { transform: scale(0.9) !important; box-shadow: 0 2px 0px #1B5E20; }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+
+        /* ANIMASI STATUS */
+        .sink {
+            animation: sinkAnim 1s forwards;
+            pointer-events: none;
+        }
+        @keyframes sinkAnim {
+            0% { transform: scale(1) translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: scale(0.5) translateY(100px) rotate(45deg); opacity: 0; }
+        }
+
+        .splash {
+            position: absolute; width: 60px; height: 60px; z-index: 25;
+            background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 70%);
+            border-radius: 50%; transform: translate(-50%, -50%) scale(0);
+            animation: splashAnim 0.6s ease-out forwards; pointer-events: none;
+        }
+        @keyframes splashAnim {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+        }
+        
+        .correct-pulse { animation: correctAnim 0.5s ease; }
+        @keyframes correctAnim {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.2); filter: brightness(1.5); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+
+        .move-down {
+            transition: all 0.8s ease-in !important;
+            transform: translateY(200vh) !important;
+            opacity: 0; pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Menu Utama -->
+    <div id="main-menu">
+        <h1>🐸 Froggy Jumps</h1>
+        <p>Lompati daun dengan jawaban yang benar agar tidak jatuh ke air!<br><i>Materi: Subnetting (TJKT/TKJ)</i></p>
+        <div class="btn-group">
+            <button class="mode-btn btn-solo" onclick="startGame('solo')">👤 Solo Mode</button>
+            <button class="mode-btn btn-duel" onclick="startGame('duel')">⚔️ Duel Mode</button>
+            <button class="mode-btn btn-squad" onclick="startGame('squad')">👥 Squad Mode</button>
+        </div>
+    </div>
+
+    <!-- UI Global -->
+    <div id="global-ui">
+        <button class="icon-btn" id="bgm-btn" onclick="toggleBGM()">🔊</button>
+        <button class="icon-btn" onclick="toggleFullScreen()">⛶</button>
+        <button class="icon-btn" onclick="returnToMenu()">🏠</button>
+    </div>
+
+    <!-- Container Game & Efek Hujan -->
+    <div id="rain-container"></div>
+    <div id="game-wrapper"></div>
+
+    <script>
+        // --- DATA SOAL ---
+        const soalData = [
+            {
+                q: "Sebuah jaringan memiliki alamat IP 192.168.10.0/26. Berapakah jumlah host yang dapat digunakan?",
+                a: "62 host",
+                distractors: ["30 host", "64 host", "126 host", "254 host"]
+            },
+            {
+                q: "Subnet mask dari prefix /27 adalah ....",
+                a: "255.255.255.224",
+                distractors: ["255.255.255.0", "255.255.255.128", "255.255.255.192", "255.255.255.240"]
+            },
+            {
+                q: "Alamat IP 192.168.1.70/26 berada pada network address ....",
+                a: "192.168.1.64",
+                distractors: ["192.168.1.0", "192.168.1.128", "192.168.1.192", "192.168.1.255"]
+            },
+            {
+                q: "Sebuah perusahaan membutuhkan 14 host dalam satu subnet. Prefix yang paling sesuai adalah ....",
+                a: "/28",
+                distractors: ["/24", "/27", "/29", "/30"]
+            },
+            {
+                q: "Berapakah alamat broadcast dari jaringan 172.16.20.0/28?",
+                a: "172.16.20.15",
+                distractors: ["172.16.20.14", "172.16.20.16", "172.16.20.31", "172.16.20.255"]
+            }
+        ];
+
+        // --- SISTEM AUDIO (Web Audio API - Disintesis langsung) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let bgmOscillator;
+        let isBgmPlaying = false;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // Efek Suara: Lompat
+        function playSoundJump() {
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        // Efek Suara: Jatuh (Splash)
+        function playSoundSplash() {
+            if(!audioCtx) return;
+            const bufferSize = audioCtx.sampleRate * 0.5; // 0.5 seconds
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1; // White noise
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 800;
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.8, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            
+            noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            noise.start();
+        }
+
+        // Efek Suara: Benar
+        function playSoundCorrect() {
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(440, audioCtx.currentTime); // A4
+            osc.frequency.setValueAtTime(554.37, audioCtx.currentTime + 0.1); // C#5
+            osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.2); // E5
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+        }
+
+        // Background Music (Melodi sederhana 8-bit)
+        function toggleBGM() {
+            initAudio();
+            const btn = document.getElementById('bgm-btn');
+            if (isBgmPlaying) {
+                if(bgmOscillator) { bgmOscillator.stop(); bgmOscillator.disconnect(); }
+                isBgmPlaying = false;
+                btn.innerText = '🔇';
+            } else {
+                isBgmPlaying = true;
+                btn.innerText = '🔊';
+                playLoopingBGM();
+            }
+        }
+
+        function playLoopingBGM() {
+            if(!isBgmPlaying) return;
+            const notes = [261.63, 329.63, 392.00, 523.25]; // C, E, G, C (Arpeggio)
+            let noteIdx = 0;
+            
+            function playNote() {
+                if(!isBgmPlaying) return;
+                bgmOscillator = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                bgmOscillator.type = 'square';
+                bgmOscillator.frequency.value = notes[noteIdx];
+                gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+                bgmOscillator.connect(gain); gain.connect(audioCtx.destination);
+                bgmOscillator.start(); bgmOscillator.stop(audioCtx.currentTime + 0.25);
+                
+                noteIdx = (noteIdx + 1) % notes.length;
+                setTimeout(playNote, 300);
+            }
+            playNote();
+        }
+
+
+        // --- ENGINE GAME (Class-based untuk Multiplayer) ---
+        class GameInstance {
+            constructor(containerId, playerId, colorName, colorHex) {
+                this.container = document.getElementById(containerId);
+                this.playerId = playerId;
+                this.colorName = colorName;
+                this.colorHex = colorHex;
+                this.score = 0;
+                this.currentQuestion = null;
+                this.isAnimating = false;
+                this.activeLeaves = [];
+                
+                this.renderBaseUI();
+                this.nextQuestion();
+            }
+
+            renderBaseUI() {
+                this.container.innerHTML = `
+                    <div class="p-indicator" style="background: ${this.colorHex}">${this.colorName}</div>
+                    <div class="score-board">Skor: <span id="score-${this.playerId}">0</span></div>
+                    <div class="question-box" id="qbox-${this.playerId}">Memuat soal...</div>
+                    <div class="water-bg"><div class="wave"></div></div>
+                    <div class="frog" id="frog-${this.playerId}">🐸</div>
+                `;
+                this.frogEl = document.getElementById(`frog-${this.playerId}`);
+                this.qboxEl = document.getElementById(`qbox-${this.playerId}`);
+                this.scoreEl = document.getElementById(`score-${this.playerId}`);
+                this.resetFrogPosition();
+            }
+
+            resetFrogPosition() {
+                this.frogEl.style.left = '50%';
+                this.frogEl.style.bottom = '5%';
+                this.frogEl.style.transform = 'translateX(-50%)';
+                this.frogEl.style.opacity = '1';
+                this.frogEl.style.transition = 'all 0.6s cubic-bezier(0.25, 1, 0.5, 1)';
+            }
+
+            nextQuestion() {
+                // Bersihkan daun lama (yang jatuh/hilang)
+                this.activeLeaves.forEach(leaf => leaf.remove());
+                this.activeLeaves = [];
+                this.isAnimating = false;
+                this.resetFrogPosition();
+
+                // Ambil soal acak
+                const randIndex = Math.floor(Math.random() * soalData.length);
+                this.currentQuestion = JSON.parse(JSON.stringify(soalData[randIndex]));
+                
+                this.qboxEl.innerHTML = this.currentQuestion.q;
+
+                // Siapkan jawaban (1 benar, 4 distractor)
+                let options = [this.currentQuestion.a, ...this.currentQuestion.distractors];
+                // Shuffle array (Fisher-Yates)
+                for (let i = options.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [options[i], options[j]] = [options[j], options[i]];
+                }
+
+                this.generateLeaves(options);
+            }
+
+            generateLeaves(options) {
+                // Titik penyebaran daun agar tidak menumpuk
+                // X: 10% - 80%, Y: 25% - 60%
+                const positions = [
+                    {x: 10, y: 30}, {x: 35, y: 45}, {x: 60, y: 25}, {x: 80, y: 55}, {x: 45, y: 65}
+                ];
+                // Acak posisi
+                positions.sort(() => Math.random() - 0.5);
+
+                options.forEach((optText, index) => {
+                    let leaf = document.createElement('div');
+                    leaf.className = 'leaf';
+                    leaf.innerText = optText;
+                    
+                    // Set posisi absolut %
+                    let pos = positions[index];
+                    leaf.style.left = pos.x + '%';
+                    leaf.style.top = pos.y + '%';
+                    
+                    // Delay animasi float agar natural
+                    leaf.style.animationDelay = (Math.random() * 2) + 's';
+
+                    leaf.onclick = () => this.handleJump(leaf, optText);
+                    
+                    this.container.appendChild(leaf);
+                    this.activeLeaves.push(leaf);
+                });
+            }
+
+            handleJump(leafEl, selectedAnswer) {
+                if (this.isAnimating) return;
+                this.isAnimating = true;
+
+                initAudio();
+                playSoundJump();
+
+                // Hitung posisi daun relatif terhadap container
+                const containerRect = this.container.getBoundingClientRect();
+                const leafRect = leafEl.getBoundingClientRect();
+                
+                // Pindahkan Katak ke tengah daun
+                const targetX = leafRect.left - containerRect.left + (leafRect.width / 2);
+                const targetY = leafRect.top - containerRect.top + (leafRect.height / 2) - 20; // Offset katak
+
+                this.frogEl.style.left = `${targetX}px`;
+                this.frogEl.style.bottom = `calc(100% - ${targetY}px)`;
+                this.frogEl.style.transform = 'translate(-50%, -50%)';
+
+                // Tunggu animasi lompat selesai (0.6s)
+                setTimeout(() => {
+                    if (selectedAnswer === this.currentQuestion.a) {
+                        this.handleCorrect(leafEl);
+                    } else {
+                        this.handleWrong(leafEl, targetX, targetY);
+                    }
+                }, 600);
+            }
+
+            handleCorrect(leafEl) {
+                playSoundCorrect();
+                this.score += 10;
+                this.scoreEl.innerText = this.score;
+                
+                leafEl.classList.add('correct-pulse');
+
+                // Hilangkan daun lain ke bawah
+                this.activeLeaves.forEach(l => {
+                    if (l !== leafEl) {
+                        l.style.animation = 'none';
+                        l.classList.add('move-down');
+                    }
+                });
+
+                // Tunggu sejenak, lalu muncul soal baru
+                setTimeout(() => {
+                    // Daun yg benar juga ikut turun sbg transisi
+                    leafEl.classList.add('move-down');
+                    this.frogEl.classList.add('move-down'); 
+                    setTimeout(() => {
+                        this.frogEl.classList.remove('move-down');
+                        this.nextQuestion();
+                    }, 800);
+                }, 1000);
+            }
+
+            handleWrong(leafEl, frogX, frogY) {
+                playSoundSplash();
+                
+                // Daun tenggelam
+                leafEl.style.animation = 'none';
+                leafEl.classList.add('sink');
+
+                // Katak jatuh
+                this.frogEl.style.transition = 'all 0.5s ease-in';
+                this.frogEl.style.bottom = '10%'; // Jatuh ke air
+                this.frogEl.style.transform = 'translate(-50%, 0) rotate(180deg) scale(0.5)';
+                this.frogEl.style.opacity = '0';
+
+                // Buat efek splash
+                let splash = document.createElement('div');
+                splash.className = 'splash';
+                splash.style.left = frogX + 'px';
+                splash.style.top = (this.container.clientHeight * 0.8) + 'px'; // Titik air
+                this.container.appendChild(splash);
+
+                setTimeout(() => splash.remove(), 600);
+
+                // Reset skor dan posisi
+                setTimeout(() => {
+                    this.score = 0;
+                    this.scoreEl.innerText = this.score;
+                    this.frogEl.style.transform = 'translateX(-50%) rotate(0deg) scale(1)';
+                    this.nextQuestion();
+                }, 1200);
+            }
+        }
+
+
+        // --- CONTROLLER UTAMA ---
+        let gameInstances = [];
+
+        function createRain() {
+            const container = document.getElementById('rain-container');
+            container.innerHTML = '';
+            const dropCount = window.innerWidth < 768 ? 20 : 50; // Kurangi partikel di HP
+            for (let i = 0; i < dropCount; i++) {
+                let drop = document.createElement('div');
+                drop.className = 'raindrop';
+                drop.style.left = Math.random() * 100 + 'vw';
+                drop.style.animationDuration = (Math.random() * 0.5 + 0.5) + 's';
+                drop.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(drop);
+            }
+        }
+
+        function startGame(mode) {
+            initAudio();
+            document.getElementById('main-menu').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('main-menu').style.display = 'none';
+                document.getElementById('global-ui').style.display = 'flex';
+                
+                const wrapper = document.getElementById('game-wrapper');
+                wrapper.style.display = 'grid';
+                wrapper.innerHTML = ''; // Bersihkan kontainer
+                wrapper.className = `layout-${mode}`;
+                gameInstances = [];
+
+                const playersConfig = {
+                    'solo':  [{ id: 'p1', name: 'Player 1', color: 'var(--p1-color)' }],
+                    'duel':  [{ id: 'p1', name: 'Player 1', color: 'var(--p1-color)' }, { id: 'p2', name: 'Player 2', color: 'var(--p2-color)' }],
+                    'squad': [{ id: 'p1', name: 'Player 1', color: 'var(--p1-color)' }, { id: 'p2', name: 'Player 2', color: 'var(--p2-color)' },
+                              { id: 'p3', name: 'Player 3', color: 'var(--p3-color)' }, { id: 'p4', name: 'Player 4', color: 'var(--p4-color)' }]
+                };
+
+                playersConfig[mode].forEach(p => {
+                    let div = document.createElement('div');
+                    div.id = `area-${p.id}`;
+                    div.className = 'player-area';
+                    wrapper.appendChild(div);
+                    
+                    // Inisialisasi logika per pemain
+                    gameInstances.push(new GameInstance(`area-${p.id}`, p.id, p.name, p.color));
+                });
+
+                createRain();
+            }, 500);
+        }
+
+        function returnToMenu() {
+            document.getElementById('game-wrapper').style.display = 'none';
+            document.getElementById('global-ui').style.display = 'none';
+            document.getElementById('main-menu').style.display = 'flex';
+            setTimeout(() => document.getElementById('main-menu').style.opacity = '1', 50);
+            // Matikan BGM jika kembali ke menu untuk mencegah lag
+            if(isBgmPlaying) toggleBGM(); 
+        }
+
+        // Fungsionalitas Fullscreen
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable full-screen mode: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // Listener untuk mengatur ulang efek hujan saat layar berubah ukuran
+        window.addEventListener('resize', () => {
+            if(document.getElementById('game-wrapper').style.display === 'grid') {
+                createRain();
+            }
+        });
+
+    </script>
+</body>
+</html>
